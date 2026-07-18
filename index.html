@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DSA Visualizer</title>
+<style>
+  :root {
+    --bg: #EFEDE3;
+    --surface: #FAF9F4;
+    --raised: #FFFFFF;
+    --border: #D9D4C4;
+    --ink: #161514;
+    --ink-2: #57544A;
+    --ink-3: #8B8778;
+    --accent: #C4562F;
+    --accent-soft: #F5E5DC;
+    /* validated categorical palette (light surface #FAF9F5) */
+    --c-coral: #C4562F;   /* write / swap */
+    --c-blue: #2a78d6;    /* compare / probe */
+    --c-green: #008300;   /* done / found */
+    --c-gold: #B8860B;    /* frontier / pivot */
+    --c-violet: #6E5AA8;  /* visited / cursor */
+    --c-neutral: #B3AE9E; /* idle marks */
+    --wash-blue: #E9F0FA;
+    --wash-green: #E9F1E4;
+    --wash-violet: #EDE9F4;
+    --wash-gold: #F5EDD5;
+    --display: 'Iowan Old Style', 'Palatino Nova', Palatino, 'Book Antiqua', Georgia, serif;
+    --mono: ui-monospace, 'SF Mono', Menlo, 'Cascadia Mono', 'Courier New', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    border-top: 6px solid var(--accent);
+    color: var(--ink);
+    font-family: var(--display);
+    line-height: 1.55;
+    padding: 30px 18px 90px;
+  }
+  /* paper grain */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    pointer-events: none; z-index: 2;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E");
+  }
+  ::selection { background: var(--accent-soft); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .wrap { max-width: 880px; margin: 0 auto; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  /* masthead */
+  .masthead { padding: 4px 0 0; }
+  .masthead > * { animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .masthead > *:nth-child(2) { animation-delay: 0.08s; }
+  .masthead > *:nth-child(3) { animation-delay: 0.16s; }
+  .kicker {
+    display: flex; align-items: center; gap: 16px;
+    font-family: var(--mono); font-size: 10.5px;
+    letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-3);
+  }
+  .kicker .rule { flex: 1; height: 1px; background: var(--border); }
+  h1 {
+    font-family: var(--display); font-weight: 500;
+    font-size: clamp(36px, 6.5vw, 58px);
+    letter-spacing: -0.02em; line-height: 1.04;
+    margin-top: 18px;
+  }
+  h1 em { font-style: italic; color: var(--accent); }
+  .subtitle {
+    font-family: var(--display); font-style: italic;
+    color: var(--ink-2); font-size: 17px;
+    margin: 12px 0 0; max-width: 58ch;
+  }
+  /* contents strip */
+  nav {
+    display: flex; flex-wrap: wrap; gap: 2px 22px;
+    margin: 26px 0 30px; padding: 12px 2px;
+    border-top: 2px solid var(--ink);
+    border-bottom: 1px solid var(--border);
+    animation: rise 0.6s 0.22s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  nav button {
+    font-family: var(--mono); font-size: 11px; font-weight: 500;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--ink-2); background: none; border: none;
+    border-bottom: 2px solid transparent;
+    padding: 4px 0 5px; cursor: pointer;
+  }
+  nav button .no { color: var(--accent); margin-right: 7px; font-size: 10px; }
+  nav button:hover { color: var(--accent); }
+  nav button.active { color: var(--ink); border-bottom-color: var(--accent); }
+  /* chapter plates */
+  section {
+    display: none;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    padding: 28px 28px 22px;
+    position: relative;
+  }
+  section.active { display: block; animation: rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  section::before {
+    content: attr(data-chapter);
+    position: absolute; top: 8px; right: 22px;
+    font-family: var(--display); font-style: italic;
+    font-size: 96px; line-height: 1;
+    color: var(--ink); opacity: 0.06;
+    pointer-events: none;
+  }
+  section h2 {
+    font-family: var(--display); font-size: 26px; font-weight: 500;
+    letter-spacing: -0.015em;
+  }
+  section h2::after { content: '.'; color: var(--accent); }
+  .lede {
+    font-family: var(--display); font-style: italic;
+    color: var(--ink-2); font-size: 15px;
+    margin: 6px 0 18px; max-width: 62ch;
+  }
+  /* lab-equipment controls */
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+  .controls button {
+    font-family: var(--mono); font-size: 10.5px; font-weight: 600;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--ink); background: var(--raised);
+    border: 1px solid var(--border); border-radius: 2px;
+    padding: 8px 13px; cursor: pointer;
+    transition: border-color 0.15s, color 0.15s, background 0.15s;
+  }
+  .controls button:hover { border-color: var(--accent); color: var(--accent); }
+  .controls button.primary { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+  .controls button.primary:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .controls button:disabled { opacity: 0.35; cursor: default; }
+  .controls select, .controls input[type=text], .controls input[type=number] {
+    font-family: var(--mono); font-size: 11.5px; padding: 7px 9px;
+    border: 1px solid var(--border); border-radius: 2px;
+    background: var(--raised); color: var(--ink);
+  }
+  .controls input[type=text] { width: 96px; }
+  .controls input[type=number] { width: 72px; }
+  .controls input[type=range] { accent-color: var(--accent); }
+  .speed-label { font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); letter-spacing: 0.05em; }
+  /* margin note */
+  .narrate {
+    font-family: var(--display); font-style: italic;
+    font-size: 15.5px; color: var(--ink);
+    border-left: 2px solid var(--accent);
+    padding: 3px 4px 3px 16px; margin: 16px 0 2px;
+    min-height: 44px;
+  }
+  .narrate b { font-style: normal; }
+  /* legend, stats, footnote */
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 10px 0 6px; }
+  .legend span {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-family: var(--mono); font-size: 10px;
+    letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2);
+  }
+  .legend i { width: 10px; height: 10px; border-radius: 1px; display: inline-block; }
+  .stats {
+    display: flex; gap: 22px; flex-wrap: wrap; margin-top: 10px;
+    font-family: var(--mono); font-size: 10.5px;
+    letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3);
+  }
+  .stats b { color: var(--ink); font-size: 15px; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+  .bigo {
+    margin-top: 18px; padding-top: 11px;
+    border-top: 1px solid var(--border);
+    font-family: var(--mono); font-size: 11px;
+    color: var(--ink-3); line-height: 1.8;
+  }
+  .bigo::before { content: '† '; color: var(--accent); }
+  .bigo code {
+    background: var(--raised); border: 1px solid var(--border);
+    border-radius: 2px; padding: 0 4px; color: var(--ink-2);
+  }
+  /* sorting bars */
+  #bars { display: flex; align-items: flex-end; gap: 2px; height: 180px; margin-top: 6px; border-bottom: 1px solid var(--border); }
+  #bars .bar { flex: 1; border-radius: 2px 2px 0 0; background: var(--c-neutral); transition: height 0.12s; position: relative; min-width: 4px; }
+  /* array cells (search) */
+  .cells { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .cell {
+    width: 42px; height: 42px; border-radius: 2px; background: var(--raised);
+    border: 1.5px solid var(--border); display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); font-size: 13px; font-weight: 600; position: relative;
+    transition: background 0.2s, border-color 0.2s;
+  }
+  .cell .idx { position: absolute; top: -16px; font-family: var(--mono); font-size: 9px; font-weight: 400; color: var(--ink-3); }
+  .cell.dim { opacity: 0.3; }
+  .cell.probe { border-color: var(--c-blue); background: var(--wash-blue); }
+  .cell.found { border-color: var(--c-green); background: var(--wash-green); }
+  .cell.cursor { border-color: var(--c-violet); background: var(--wash-violet); }
+  .cell.new { border-color: var(--c-coral); background: var(--accent-soft); }
+  /* stack & queue */
+  .sq-row { display: flex; gap: 28px; flex-wrap: wrap; }
+  .sq-col { flex: 1; min-width: 220px; }
+  .sq-col h3 { font-family: var(--display); font-style: italic; font-weight: 500; font-size: 17px; margin-bottom: 8px; }
+  .stack-box { display: flex; flex-direction: column-reverse; gap: 4px; min-height: 190px; border: 1.5px dashed var(--border); border-top: none; border-radius: 0 0 2px 2px; padding: 8px; }
+  .queue-box { display: flex; gap: 4px; min-height: 54px; border: 1.5px dashed var(--border); border-left: none; border-right: none; padding: 8px 4px; align-items: center; overflow-x: auto; }
+  .sq-item {
+    background: var(--raised); border: 1.5px solid var(--c-violet); color: var(--ink);
+    border-radius: 2px; padding: 7px 0; text-align: center;
+    font-family: var(--mono); font-weight: 600; font-size: 13px;
+    min-width: 46px; animation: pop-in 0.25s;
+  }
+  @keyframes pop-in { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .sq-hint { font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); margin-top: 6px; }
+  /* linked list */
+  #ll-strip { display: flex; align-items: center; gap: 0; overflow-x: auto; padding: 14px 2px; min-height: 76px; }
+  .ll-node { display: flex; align-items: center; flex-shrink: 0; }
+  .ll-box {
+    display: flex; border: 1.5px solid var(--ink-2); border-radius: 2px; overflow: hidden; background: var(--raised);
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .ll-box.cursor { border-color: var(--c-violet); background: var(--wash-violet); }
+  .ll-box.new { border-color: var(--c-coral); background: var(--accent-soft); }
+  .ll-val { padding: 9px 12px; font-family: var(--mono); font-weight: 600; font-size: 13px; }
+  .ll-next { padding: 9px 8px; border-left: 1.5px solid var(--border); color: var(--ink-3); font-family: var(--mono); font-size: 11px; }
+  .ll-arrow { padding: 0 6px; color: var(--ink-3); font-size: 16px; }
+  .ll-tag { font-family: var(--mono); font-size: 9px; font-weight: 700; letter-spacing: 0.12em; color: var(--accent); text-align: center; margin-bottom: 3px; text-transform: uppercase; }
+  /* hash table */
+  #ht-buckets { display: flex; gap: 6px; margin-top: 8px; align-items: flex-start; overflow-x: auto; padding-bottom: 6px; }
+  .ht-bucket { flex: 1; min-width: 64px; }
+  .ht-head {
+    text-align: center; font-family: var(--mono); font-size: 10px; font-weight: 700; color: var(--ink-3);
+    border: 1.5px solid var(--border); border-radius: 2px 2px 0 0; padding: 5px 0; background: var(--raised);
+  }
+  .ht-head.hit { border-color: var(--c-blue); color: var(--c-blue); }
+  .ht-chain { border: 1.5px dashed var(--border); border-top: none; border-radius: 0 0 2px 2px; padding: 4px; min-height: 60px; display: flex; flex-direction: column; gap: 4px; }
+  .ht-item { background: var(--raised); border: 1.5px solid var(--c-violet); border-radius: 2px; font-family: var(--mono); font-size: 11px; font-weight: 600; text-align: center; padding: 4px 2px; animation: pop-in 0.25s; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ht-item.collide { border-color: var(--c-coral); background: var(--accent-soft); }
+  /* svg shared */
+  svg { display: block; width: 100%; height: auto; }
+  svg text { font-family: var(--mono); }
+  .tree-edge { stroke: var(--border); stroke-width: 2; }
+  .tree-node { fill: var(--raised); stroke: var(--ink-2); stroke-width: 1.6; transition: all 0.2s; }
+  .tree-node.visit { stroke: var(--c-blue); fill: var(--wash-blue); }
+  .tree-node.found { stroke: var(--c-green); fill: var(--wash-green); }
+  .tree-node.new { stroke: var(--c-coral); fill: var(--accent-soft); }
+  .tree-node.order { stroke: var(--c-violet); fill: var(--wash-violet); }
+  .tree-label { font-size: 12px; font-weight: 600; fill: var(--ink); text-anchor: middle; pointer-events: none; }
+  .tree-order { font-size: 9px; fill: var(--c-violet); text-anchor: middle; font-weight: 700; }
+  /* heap array strip */
+  .heap-arr { display: flex; gap: 4px; margin-top: 10px; flex-wrap: wrap; }
+  /* graph */
+  .g-edge { stroke: var(--border); stroke-width: 2.5; }
+  .g-edge.tree { stroke: var(--c-violet); stroke-width: 3; }
+  .g-node { fill: var(--raised); stroke: var(--ink-2); stroke-width: 1.6; }
+  .g-node.frontier { stroke: var(--c-gold); fill: var(--wash-gold); }
+  .g-node.current { stroke: var(--c-blue); fill: var(--wash-blue); }
+  .g-node.visited { stroke: var(--c-violet); fill: var(--wash-violet); }
+  .g-label { font-size: 12.5px; font-weight: 700; fill: var(--ink); text-anchor: middle; pointer-events: none; }
+  .g-order { font-size: 9.5px; fill: var(--c-violet); font-weight: 700; text-anchor: middle; }
+  .struct-view { font-family: var(--mono); font-size: 12px; color: var(--ink-2); margin-top: 10px; min-height: 22px; }
+  .struct-view b { color: var(--ink); }
+  /* colophon */
+  .colophon {
+    margin-top: 34px; padding-top: 14px;
+    border-top: 2px solid var(--ink);
+    display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    font-family: var(--mono); font-size: 10px;
+    letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-3);
+  }
+  .colophon a { color: var(--accent); text-decoration: none; }
+  .colophon a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="masthead">
+    <div class="kicker"><span>A Field Guide</span><span class="rule"></span><span>Vol. I — Eight Studies</span></div>
+    <h1>The Algorithm, <em>Observed</em></h1>
+    <p class="subtitle">Data structures and algorithms, run live and narrated step by step. A companion to the System Design Playground.</p>
+  </header>
+
+  <nav id="tabs"></nav>
+
+  <!-- ============ SORTING ============ -->
+  <section id="tab-sort" class="active">
+    <h2>Sorting Algorithms</h2>
+    <p class="lede">Bars are values. Watch how each algorithm compares, swaps, and locks elements into place.</p>
+    <div class="controls">
+      <select id="sort-algo">
+        <option value="bubble">Bubble sort</option>
+        <option value="selection">Selection sort</option>
+        <option value="insertion">Insertion sort</option>
+        <option value="merge">Merge sort</option>
+        <option value="quick">Quick sort</option>
+      </select>
+      <button class="primary" id="sort-play">▶ Play</button>
+      <button id="sort-pause" disabled>⏸ Pause</button>
+      <button id="sort-step">Step</button>
+      <button id="sort-shuffle">Shuffle</button>
+      <span class="speed-label">speed</span>
+      <input type="range" id="sort-speed" min="10" max="400" value="120">
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--c-neutral)"></i> unsorted</span>
+      <span><i style="background:var(--c-blue)"></i> comparing</span>
+      <span><i style="background:var(--c-coral)"></i> writing / swapping</span>
+      <span><i style="background:var(--c-gold)"></i> pivot</span>
+      <span><i style="background:var(--c-green)"></i> in final place</span>
+    </div>
+    <div id="bars"></div>
+    <div class="stats">
+      <span>comparisons <b id="sort-cmps">0</b></span>
+      <span>writes <b id="sort-writes">0</b></span>
+    </div>
+    <div class="narrate" id="sort-narrate"><b>Pick an algorithm</b> and press Play — or Step through one comparison at a time.</div>
+    <div class="bigo" id="sort-bigo"></div>
+  </section>
+
+  <!-- ============ SEARCH ============ -->
+  <section id="tab-search">
+    <h2>Linear vs Binary Search</h2>
+    <p class="lede">Same sorted array, same target — count the comparisons each strategy needs.</p>
+    <div class="controls">
+      <select id="search-mode">
+        <option value="binary">Binary search</option>
+        <option value="linear">Linear search</option>
+      </select>
+      <label class="speed-label">target <select id="search-target"></select></label>
+      <button class="primary" id="search-run">▶ Run</button>
+      <button id="search-new">New array</button>
+      <span class="speed-label">speed</span>
+      <input type="range" id="search-speed" min="80" max="900" value="450">
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--c-blue)"></i> probed</span>
+      <span><i style="background:var(--c-green)"></i> found</span>
+      <span><i style="background:#d8d5ca"></i> eliminated</span>
+    </div>
+    <div class="cells" id="search-cells" style="padding-top:16px"></div>
+    <div class="stats"><span>comparisons <b id="search-cmps">0</b></span></div>
+    <div class="narrate" id="search-narrate">Binary search halves the candidates on every probe — that is what <b>O(log n)</b> looks like.</div>
+    <div class="bigo">Linear: <code>O(n)</code> · Binary: <code>O(log n)</code> — but binary requires the array to be <b>sorted</b>. On 1 billion items: ~500M vs ~30 comparisons.</div>
+  </section>
+
+  <!-- ============ STACK & QUEUE ============ -->
+  <section id="tab-sq">
+    <h2>Stack &amp; Queue</h2>
+    <p class="lede">The two simplest containers, distinguished by one rule: where removals happen.</p>
+    <div class="sq-row">
+      <div class="sq-col">
+        <h3>Stack — LIFO</h3>
+        <div class="controls">
+          <button class="primary" id="st-push">Push</button>
+          <button id="st-pop">Pop</button>
+        </div>
+        <div class="stack-box" id="stack-box"></div>
+        <div class="sq-hint">↑ push and pop both happen at the top</div>
+      </div>
+      <div class="sq-col">
+        <h3>Queue — FIFO</h3>
+        <div class="controls">
+          <button class="primary" id="q-enq">Enqueue</button>
+          <button id="q-deq">Dequeue</button>
+        </div>
+        <div class="queue-box" id="queue-box"></div>
+        <div class="sq-hint">→ enqueue at the back, dequeue from the front</div>
+      </div>
+    </div>
+    <div class="narrate" id="sq-narrate">Stacks power <b>undo, call stacks, and DFS</b>. Queues power <b>message queues, schedulers, and BFS</b>.</div>
+    <div class="bigo">Both: push/pop/enqueue/dequeue <code>O(1)</code>. A queue on an array needs a circular buffer or head pointer to keep dequeue O(1).</div>
+  </section>
+
+  <!-- ============ LINKED LIST ============ -->
+  <section id="tab-ll">
+    <h2>Singly Linked List</h2>
+    <p class="lede">Nodes connected by pointers. Watch the cursor walk — that walk is why access is O(n).</p>
+    <div class="controls">
+      <input type="number" id="ll-value" placeholder="value" value="42">
+      <button class="primary" id="ll-insert-head">Insert head</button>
+      <button id="ll-insert-tail">Insert tail</button>
+      <button id="ll-search">Search</button>
+      <button id="ll-delete">Delete</button>
+      <span class="speed-label">speed</span>
+      <input type="range" id="ll-speed" min="100" max="800" value="400">
+    </div>
+    <div id="ll-strip"></div>
+    <div class="narrate" id="ll-narrate">Insert at head is <b>O(1)</b> — no walking needed. Everything else pays the pointer-chase tax.</div>
+    <div class="bigo">Insert head <code>O(1)</code> · insert tail <code>O(n)</code> (or O(1) with a tail pointer) · search/delete <code>O(n)</code> · no random access — that's the trade against arrays.</div>
+  </section>
+
+  <!-- ============ HASH TABLE ============ -->
+  <section id="tab-hash">
+    <h2>Hash Table</h2>
+    <p class="lede">hash(key) % buckets picks a slot in O(1). Collisions chain — and resizing fixes chains that grow too long.</p>
+    <div class="controls">
+      <input type="text" id="ht-key" placeholder="key e.g. cat" value="cat">
+      <button class="primary" id="ht-insert">Insert</button>
+      <button id="ht-lookup">Look up</button>
+      <button id="ht-random">Insert 5 random</button>
+      <button id="ht-resize">Resize ×2</button>
+      <button id="ht-clear">Clear</button>
+    </div>
+    <div class="stats">
+      <span>buckets <b id="ht-nbuckets">8</b></span>
+      <span>items <b id="ht-nitems">0</b></span>
+      <span>load factor <b id="ht-load">0.00</b></span>
+      <span>longest chain <b id="ht-chain">0</b></span>
+    </div>
+    <div id="ht-buckets"></div>
+    <div class="narrate" id="ht-narrate">Type a key and insert it — the hash computation appears here.</div>
+    <div class="bigo">Average <code>O(1)</code> insert/lookup/delete · worst case <code>O(n)</code> if everything collides. Resize when load factor exceeds ~0.75 — Java HashMap, Python dict, and Redis all do a version of this.</div>
+  </section>
+
+  <!-- ============ BST ============ -->
+  <section id="tab-bst">
+    <h2>Binary Search Tree</h2>
+    <p class="lede">Left subtree smaller, right subtree bigger — recursively. That single invariant makes search O(height).</p>
+    <div class="controls">
+      <input type="number" id="bst-value" placeholder="value" value="50">
+      <button class="primary" id="bst-insert">Insert</button>
+      <button id="bst-search">Search</button>
+      <button id="bst-delete">Delete</button>
+      <select id="bst-order">
+        <option value="inorder">In-order (DFS)</option>
+        <option value="preorder">Pre-order (DFS)</option>
+        <option value="postorder">Post-order (DFS)</option>
+        <option value="levelorder">Level-order (BFS)</option>
+      </select>
+      <button id="bst-inorder">Walk</button>
+      <button id="bst-random">Random tree</button>
+      <button id="bst-clear">Clear</button>
+      <span class="speed-label">speed</span>
+      <input type="range" id="bst-speed" min="100" max="800" value="420">
+    </div>
+    <svg id="bst-svg" viewBox="0 0 760 300"></svg>
+    <div class="narrate" id="bst-narrate">Insert a few values — or generate a random tree — then search and watch the path.</div>
+    <div class="bigo">Balanced: search/insert/delete <code>O(log n)</code> · degenerate (sorted inserts!) <code>O(n)</code> — try inserting 10, 20, 30, 40 and watch it become a linked list. That's why databases use self-balancing B-trees.</div>
+  </section>
+
+  <!-- ============ HEAP ============ -->
+  <section id="tab-heap">
+    <h2>Min-Heap</h2>
+    <p class="lede">A complete binary tree where every parent ≤ its children — stored, neatly, in a plain array.</p>
+    <div class="controls">
+      <input type="number" id="heap-value" placeholder="value" value="15">
+      <button class="primary" id="heap-insert">Insert</button>
+      <button id="heap-extract">Extract min</button>
+      <button id="heap-random">Random heap</button>
+      <button id="heap-clear">Clear</button>
+      <span class="speed-label">speed</span>
+      <input type="range" id="heap-speed" min="100" max="800" value="420">
+    </div>
+    <svg id="heap-svg" viewBox="0 0 760 240"></svg>
+    <div class="speed-label" style="margin-top:6px">the same heap as an array — node i's children live at 2i+1 and 2i+2:</div>
+    <div class="heap-arr" id="heap-arr"></div>
+    <div class="narrate" id="heap-narrate">Insert appends at the end and <b>bubbles up</b>; extract-min swaps the last item to the root and <b>sifts down</b>.</div>
+    <div class="bigo">insert / extract-min <code>O(log n)</code> · peek min <code>O(1)</code> · powers priority queues, Dijkstra, schedulers, and top-K problems.</div>
+  </section>
+
+  <!-- ============ GRAPH ============ -->
+  <section id="tab-graph">
+    <h2>Graph Traversal — BFS vs DFS</h2>
+    <p class="lede">Same graph, same start. BFS explores in rings using a queue; DFS dives deep using a stack.</p>
+    <div class="controls">
+      <select id="g-mode">
+        <option value="bfs">BFS (queue)</option>
+        <option value="dfs">DFS (stack)</option>
+      </select>
+      <button class="primary" id="g-run">▶ Run from A</button>
+      <button id="g-reset">Reset</button>
+      <span class="speed-label">speed</span>
+      <input type="range" id="g-speed" min="150" max="1000" value="550">
+    </div>
+    <div class="legend">
+      <span><i style="background:#f7efd9;border:1.5px solid var(--c-gold)"></i> in queue/stack</span>
+      <span><i style="background:#e7f0fb;border:1.5px solid var(--c-blue)"></i> current</span>
+      <span><i style="background:#efeaf6;border:1.5px solid var(--c-violet)"></i> visited (numbered)</span>
+    </div>
+    <svg id="g-svg" viewBox="0 0 760 330"></svg>
+    <div class="struct-view" id="g-struct"></div>
+    <div class="narrate" id="g-narrate">Run BFS, note the visit order — then run DFS and compare. The <b>only</b> difference in code is queue vs stack.</div>
+    <div class="bigo">Both <code>O(V + E)</code> · BFS finds shortest paths in unweighted graphs; DFS finds cycles, topological order, and connected components. Swap the queue for a <b>priority queue</b> and BFS becomes Dijkstra.</div>
+  </section>
+
+  <footer class="colophon">
+    <span>Set in old-style serif &amp; monospace on warm paper</span>
+    <span>Vol. I — Eight Studies</span>
+  </footer>
+</div>
+
+<script>
+'use strict';
+// ---------- shared helpers ----------
+const $ = (id) => document.getElementById(id);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function hashStr(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13;
+  return h >>> 0;
+}
+// Runs a generator with play/pause/step + cancellation.
+class Player {
+  constructor() { this.mode = 'idle'; this.speed = 300; this.token = 0; }
+  async run(gen, onStep, onDone) {
+    const t = ++this.token;
+    if (this.mode === 'idle') this.mode = 'playing';
+    for (const step of gen) {
+      if (this.token !== t) return;
+      onStep(step);
+      while (this.mode === 'paused') { await sleep(60); if (this.token !== t) return; }
+      if (this.mode === 'stepping') { this.mode = 'paused'; }
+      else { await sleep(this.speed); }
+      if (this.token !== t) return;
+    }
+    if (this.token === t) { this.mode = 'idle'; onDone && onDone(); }
+  }
+  cancel() { this.token++; this.mode = 'idle'; }
+}
+
+// ---------- tabs ----------
+const TABS = [
+  ['tab-sort', 'Sorting'], ['tab-search', 'Search'], ['tab-sq', 'Stack & Queue'],
+  ['tab-ll', 'Linked List'], ['tab-hash', 'Hash Table'], ['tab-bst', 'BST'],
+  ['tab-heap', 'Heap'], ['tab-graph', 'Graphs'],
+];
+TABS.forEach(([id, label], i) => {
+  const b = document.createElement('button');
+  const no = document.createElement('span');
+  no.className = 'no';
+  no.textContent = String(i + 1).padStart(2, '0');
+  b.appendChild(no);
+  b.appendChild(document.createTextNode(label));
+  $(id).setAttribute('data-chapter', String(i + 1).padStart(2, '0'));
+  if (i === 0) b.classList.add('active');
+  b.addEventListener('click', () => {
+    document.querySelectorAll('nav button').forEach((x) => x.classList.remove('active'));
+    document.querySelectorAll('section').forEach((x) => x.classList.remove('active'));
+    b.classList.add('active');
+    $(id).classList.add('active');
+  });
+  $('tabs').appendChild(b);
+});
+
+// ================= SORTING =================
+(() => {
+  const N = 36;
+  let values = [], state = [], cmps = 0, writes = 0;
+  const player = new Player();
+  const BIGO = {
+    bubble: 'Bubble: <code>O(n²)</code> — adjacent swaps only; each pass floats the max to the end. Educational, never used in practice.',
+    selection: 'Selection: <code>O(n²)</code> always — finds the minimum of the rest, swaps it in. Fewest writes of any sort (n−1).',
+    insertion: 'Insertion: <code>O(n²)</code> worst, <code>O(n)</code> on nearly-sorted input — which is why TimSort uses it for small runs.',
+    merge: 'Merge: <code>O(n log n)</code> guaranteed, stable, but needs O(n) extra space. Backbone of TimSort and external sorting.',
+    quick: 'Quick: <code>O(n log n)</code> average, <code>O(n²)</code> worst (bad pivots) — in-place and cache-friendly, the default in most standard libraries.',
+  };
+  function shuffle() {
+    player.cancel();
+    values = Array.from({ length: N }, () => 8 + Math.floor(Math.random() * 92));
+    state = Array(N).fill('idle');
+    cmps = 0; writes = 0;
+    render();
+    $('sort-narrate').innerHTML = '<b>' + $('sort-algo').selectedOptions[0].text + '</b> ready — press Play.';
+    updateStats();
+  }
+  function render() {
+    $('bars').innerHTML = values.map((v, i) => {
+      const color = { idle: 'var(--c-neutral)', cmp: 'var(--c-blue)', write: 'var(--c-coral)', pivot: 'var(--c-gold)', done: 'var(--c-green)' }[state[i]];
+      return '<div class="bar" style="height:' + v + '%;background:' + color + '" title="' + v + '"></div>';
+    }).join('');
+  }
+  function updateStats() { $('sort-cmps').textContent = cmps; $('sort-writes').textContent = writes; }
+  function clearTransient() { state = state.map((s) => (s === 'cmp' || s === 'write' ? 'idle' : s)); }
+
+  function* bubble(a) {
+    for (let i = 0; i < a.length - 1; i++) {
+      for (let j = 0; j < a.length - 1 - i; j++) {
+        yield { t: 'cmp', a: j, b: j + 1, msg: 'compare ' + a[j] + ' and ' + a[j + 1] };
+        if (a[j] > a[j + 1]) { [a[j], a[j + 1]] = [a[j + 1], a[j]]; yield { t: 'swap', a: j, b: j + 1, msg: 'swap — ' + a[j + 1] + ' bubbles right' }; }
+      }
+      yield { t: 'done', a: a.length - 1 - i, msg: a[a.length - 1 - i] + ' is in its final place' };
+    }
+    yield { t: 'done', a: 0, msg: 'sorted' };
+  }
+  function* selection(a) {
+    for (let i = 0; i < a.length - 1; i++) {
+      let min = i;
+      for (let j = i + 1; j < a.length; j++) {
+        yield { t: 'cmp', a: min, b: j, msg: 'is ' + a[j] + ' smaller than current min ' + a[min] + '?' };
+        if (a[j] < a[min]) min = j;
+      }
+      if (min !== i) { [a[i], a[min]] = [a[min], a[i]]; yield { t: 'swap', a: i, b: min, msg: 'swap min ' + a[i] + ' into position ' + i }; }
+      yield { t: 'done', a: i, msg: a[i] + ' locked in — one swap per pass' };
+    }
+    yield { t: 'done', a: a.length - 1, msg: 'sorted' };
+  }
+  function* insertion(a) {
+    for (let i = 1; i < a.length; i++) {
+      const key = a[i]; let j = i - 1;
+      yield { t: 'cmp', a: i, b: j, msg: 'insert ' + key + ' into the sorted prefix' };
+      while (j >= 0 && a[j] > key) {
+        a[j + 1] = a[j];
+        yield { t: 'write', a: j + 1, msg: a[j + 1] + ' shifts right to make room' };
+        j--;
+        if (j >= 0) yield { t: 'cmp', a: j + 1, b: j, msg: 'compare with ' + a[j] };
+      }
+      a[j + 1] = key;
+      yield { t: 'write', a: j + 1, msg: key + ' dropped into slot ' + (j + 1) };
+    }
+    yield { t: 'alldone', msg: 'sorted — note how fast this is on nearly-sorted data' };
+  }
+  function* merge(a, lo = 0, hi = a.length - 1) {
+    if (lo >= hi) return;
+    const mid = (lo + hi) >> 1;
+    yield* merge(a, lo, mid);
+    yield* merge(a, mid + 1, hi);
+    const buf = []; let i = lo, j = mid + 1;
+    while (i <= mid && j <= hi) {
+      yield { t: 'cmp', a: i, b: j, msg: 'merge halves: ' + a[i] + ' vs ' + a[j] };
+      buf.push(a[i] <= a[j] ? a[i++] : a[j++]);
+    }
+    while (i <= mid) buf.push(a[i++]);
+    while (j <= hi) buf.push(a[j++]);
+    for (let k = 0; k < buf.length; k++) {
+      a[lo + k] = buf[k];
+      yield { t: 'write', a: lo + k, msg: 'write back ' + buf[k] + ' — merged run [' + lo + '…' + hi + ']' };
+    }
+    if (lo === 0 && hi === a.length - 1) yield { t: 'alldone', msg: 'sorted — every element was written log n times' };
+  }
+  function* quick(a, lo = 0, hi = a.length - 1) {
+    if (lo > hi) return;
+    if (lo === hi) { yield { t: 'done', a: lo, msg: a[lo] + ' in place' }; return; }
+    const p = a[hi]; let i = lo;
+    yield { t: 'pivot', a: hi, msg: 'pivot = ' + p + ' (everything smaller goes left of the boundary)' };
+    for (let j = lo; j < hi; j++) {
+      yield { t: 'cmp', a: j, b: hi, msg: a[j] + ' vs pivot ' + p };
+      if (a[j] < p) {
+        if (i !== j) { [a[i], a[j]] = [a[j], a[i]]; yield { t: 'swap', a: i, b: j, msg: a[i] + ' moves left of the boundary' }; }
+        i++;
+      }
+    }
+    [a[i], a[hi]] = [a[hi], a[i]];
+    yield { t: 'swap', a: i, b: hi, msg: 'pivot ' + p + ' lands in its final slot' };
+    yield { t: 'done', a: i, msg: p + ' will never move again — recurse on both sides' };
+    yield* quick(a, lo, i - 1);
+    yield* quick(a, i + 1, hi);
+    if (lo === 0 && hi === a.length - 1) yield { t: 'alldone', msg: 'sorted' };
+  }
+  const GENS = { bubble, selection, insertion, merge, quick };
+
+  function onStep(s) {
+    clearTransient();
+    if (s.t === 'cmp') { cmps++; state[s.a] = 'cmp'; if (s.b != null) state[s.b] = 'cmp'; }
+    if (s.t === 'swap') { writes += 2; state[s.a] = 'write'; state[s.b] = 'write'; }
+    if (s.t === 'write') { writes++; state[s.a] = 'write'; }
+    if (s.t === 'pivot') { state[s.a] = 'pivot'; }
+    if (s.t === 'done') { state[s.a] = 'done'; }
+    if (s.t === 'alldone') { state = state.map(() => 'done'); }
+    if (s.msg) $('sort-narrate').innerHTML = s.msg;
+    render(); updateStats();
+  }
+  function start() {
+    if (player.mode === 'paused') { player.mode = 'playing'; return; }
+    if (player.mode === 'playing') return;
+    if (state.every((s) => s === 'done')) shuffle();
+    const algo = $('sort-algo').value;
+    player.speed = 410 - +$('sort-speed').value;
+    player.run(GENS[algo]([...(function(){return values;})()] && values), onStep, () => {
+      state = state.map(() => 'done'); render();
+      $('sort-play').disabled = false; $('sort-pause').disabled = true;
+    });
+    $('sort-play').disabled = true; $('sort-pause').disabled = false;
+  }
+  $('sort-play').addEventListener('click', start);
+  $('sort-pause').addEventListener('click', () => { player.mode = 'paused'; $('sort-play').disabled = false; $('sort-pause').disabled = true; });
+  $('sort-step').addEventListener('click', () => {
+    if (player.mode === 'idle') { start(); player.mode = 'stepping'; $('sort-play').disabled = false; $('sort-pause').disabled = true; }
+    else { player.mode = 'stepping'; $('sort-play').disabled = false; $('sort-pause').disabled = true; }
+  });
+  $('sort-shuffle').addEventListener('click', () => { shuffle(); $('sort-play').disabled = false; $('sort-pause').disabled = true; });
+  $('sort-speed').addEventListener('input', () => { player.speed = 410 - +$('sort-speed').value; });
+  $('sort-algo').addEventListener('change', () => { shuffle(); $('sort-bigo').innerHTML = BIGO[$('sort-algo').value]; });
+  $('sort-bigo').innerHTML = BIGO.bubble;
+  shuffle();
+})();
+
+// ================= SEARCH =================
+(() => {
+  let arr = [];
+  const player = new Player();
+  function newArray() {
+    player.cancel();
+    const set = new Set();
+    while (set.size < 18) set.add(1 + Math.floor(Math.random() * 99));
+    arr = [...set].sort((a, b) => a - b);
+    $('search-target').innerHTML = arr.map((v) => '<option>' + v + '</option>').join('');
+    $('search-target').value = arr[Math.floor(Math.random() * arr.length)];
+    $('search-cmps').textContent = '0';
+    render({});
+  }
+  function render(marks) {
+    $('search-cells').innerHTML = arr.map((v, i) => {
+      let cls = 'cell';
+      if (marks.dim && (i < marks.dim[0] || i > marks.dim[1])) cls += ' dim';
+      if (marks.probe === i) cls += ' probe';
+      if (marks.found === i) cls += ' found';
+      return '<div class="' + cls + '"><span class="idx">' + i + '</span>' + v + '</div>';
+    }).join('');
+  }
+  function* binaryGen(target) {
+    let lo = 0, hi = arr.length - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      yield { probe: mid, dim: [lo, hi], msg: 'probe middle of [' + lo + '…' + hi + '] → index ' + mid + ' holds <b>' + arr[mid] + '</b>' };
+      if (arr[mid] === target) { yield { found: mid, dim: [lo, hi], msg: '<b>Found ' + target + '</b> at index ' + mid + '.' }; return; }
+      if (arr[mid] < target) { lo = mid + 1; yield { dim: [lo, hi], msg: arr[mid] + ' &lt; ' + target + ' — discard the entire left half' }; }
+      else { hi = mid - 1; yield { dim: [lo, hi], msg: arr[mid] + ' &gt; ' + target + ' — discard the entire right half' }; }
+    }
+    yield { msg: target + ' is not in the array.' };
+  }
+  function* linearGen(target) {
+    for (let i = 0; i < arr.length; i++) {
+      yield { probe: i, msg: 'check index ' + i + ': ' + arr[i] };
+      if (arr[i] === target) { yield { found: i, msg: '<b>Found ' + target + '</b> at index ' + i + '.' }; return; }
+    }
+    yield { msg: target + ' is not in the array.' };
+  }
+  $('search-run').addEventListener('click', () => {
+    player.cancel();
+    let cmp = 0;
+    const target = +$('search-target').value;
+    const gen = ($('search-mode').value === 'binary' ? binaryGen : linearGen)(target);
+    player.speed = +$('search-speed').value;
+    player.run(gen, (s) => {
+      if (s.probe != null) { cmp++; $('search-cmps').textContent = cmp; }
+      render(s);
+      if (s.msg) $('search-narrate').innerHTML = s.msg;
+    });
+  });
+  $('search-new').addEventListener('click', newArray);
+  $('search-speed').addEventListener('input', () => { player.speed = +$('search-speed').value; });
+  newArray();
+})();
+
+// ================= STACK & QUEUE =================
+(() => {
+  let n = 1;
+  const stack = [], queue = [];
+  function renderS() { $('stack-box').innerHTML = stack.map((v) => '<div class="sq-item">' + v + '</div>').join(''); }
+  function renderQ() { $('queue-box').innerHTML = queue.map((v) => '<div class="sq-item">' + v + '</div>').join(''); }
+  $('st-push').addEventListener('click', () => {
+    if (stack.length >= 7) { $('sq-narrate').innerHTML = 'Stack full (in real life: <b>stack overflow</b> — yes, that one).'; return; }
+    stack.push(n); $('sq-narrate').innerHTML = 'push(<b>' + n + '</b>) — lands on top. Last in…'; n++; renderS();
+  });
+  $('st-pop').addEventListener('click', () => {
+    if (!stack.length) { $('sq-narrate').innerHTML = 'Stack is empty — popping now would be a <b>stack underflow</b>.'; return; }
+    const v = stack.pop(); $('sq-narrate').innerHTML = 'pop() → <b>' + v + '</b> — …first out. The newest item leaves first.'; renderS();
+  });
+  $('q-enq').addEventListener('click', () => {
+    if (queue.length >= 6) { $('sq-narrate').innerHTML = 'Queue full — real systems apply <b>backpressure</b> here (module 7!).'; return; }
+    queue.push(n); $('sq-narrate').innerHTML = 'enqueue(<b>' + n + '</b>) — joins the back of the line.'; n++; renderQ();
+  });
+  $('q-deq').addEventListener('click', () => {
+    if (!queue.length) { $('sq-narrate').innerHTML = 'Queue is empty — consumers would block or poll.'; return; }
+    const v = queue.shift(); $('sq-narrate').innerHTML = 'dequeue() → <b>' + v + '</b> — the oldest item leaves first. Fair, like a line.'; renderQ();
+  });
+})();
+
+// ================= LINKED LIST =================
+(() => {
+  let list = [7, 23, 4];
+  const player = new Player();
+  function render(marks = {}) {
+    let html = '<div class="ll-node"><div><div class="ll-tag">head</div><div class="ll-box" style="border-style:dashed;border-color:var(--border)"><div class="ll-val" style="color:var(--ink-3)">●</div></div></div></div>';
+    if (list.length) html += '<div class="ll-arrow">→</div>';
+    html += list.map((v, i) => {
+      let cls = 'll-box';
+      if (marks.cursor === i) cls += ' cursor';
+      if (marks.new === i) cls += ' new';
+      return '<div class="ll-node"><div>' + (marks.new === i ? '<div class="ll-tag">new</div>' : (marks.cursor === i ? '<div class="ll-tag" style="color:var(--c-violet)">cursor</div>' : '<div class="ll-tag">&nbsp;</div>')) +
+        '<div class="' + cls + '"><div class="ll-val">' + v + '</div><div class="ll-next">next ' + (i === list.length - 1 ? '∅' : '→') + '</div></div></div></div>' +
+        (i < list.length - 1 ? '<div class="ll-arrow">→</div>' : '');
+    }).join('');
+    $('ll-strip').innerHTML = html;
+  }
+  function val() { return +$('ll-value').value || 0; }
+  async function walk(toIndex, doneMsg, andThen) {
+    player.cancel();
+    const t = player.token;
+    for (let i = 0; i <= toIndex && i < list.length; i++) {
+      render({ cursor: i });
+      $('ll-narrate').innerHTML = 'cursor at node ' + i + ' (value ' + list[i] + ') — following next pointer…';
+      await sleep(+$('ll-speed').value);
+      if (player.token !== t) return;
+    }
+    andThen && andThen();
+    if (doneMsg) $('ll-narrate').innerHTML = doneMsg;
+  }
+  $('ll-insert-head').addEventListener('click', () => {
+    player.cancel();
+    list.unshift(val());
+    render({ new: 0 });
+    $('ll-narrate').innerHTML = 'Insert at head: point the new node at the old head, move the head pointer. <b>Two pointer writes, zero walking — O(1).</b>';
+  });
+  $('ll-insert-tail').addEventListener('click', async () => {
+    const v = val();
+    await walk(list.length - 1, null, () => {
+      list.push(v);
+      render({ new: list.length - 1 });
+      $('ll-narrate').innerHTML = 'Walked <b>' + (list.length - 1) + ' nodes</b> to find the tail, then linked ' + v + '. A tail pointer would have made this O(1).';
+    });
+  });
+  $('ll-search').addEventListener('click', async () => {
+    const v = val();
+    const idx = list.indexOf(v);
+    await walk(idx === -1 ? list.length - 1 : idx, null, () => {
+      if (idx === -1) { render({}); $('ll-narrate').innerHTML = v + ' is not in the list — walked all ' + list.length + ' nodes to be sure. <b>No shortcuts without random access.</b>'; }
+      else { render({ new: idx }); $('ll-narrate').innerHTML = 'Found <b>' + v + '</b> at position ' + idx + ' after ' + (idx + 1) + ' hops.'; }
+    });
+  });
+  $('ll-delete').addEventListener('click', async () => {
+    const v = val();
+    const idx = list.indexOf(v);
+    if (idx === -1) { $('ll-narrate').innerHTML = v + ' is not in the list.'; return; }
+    await walk(idx, null, () => {
+      list.splice(idx, 1);
+      render({});
+      $('ll-narrate').innerHTML = 'Deleted <b>' + v + '</b> by making the previous node\'s next pointer skip over it. The node is unreachable — garbage collected.';
+    });
+  });
+  render();
+})();
+
+// ================= HASH TABLE =================
+(() => {
+  let buckets = 8;
+  let items = []; // [key,...]
+  const WORDS = ['ant','bee','cat','dog','elk','fox','gnu','hen','ibis','jay','koi','lark','mole','newt','owl','pug','quail','ram','seal','toad','vole','wasp','yak','zebu'];
+  function bucketOf(k) { return hashStr(k) % buckets; }
+  function chains() {
+    const c = Array.from({ length: buckets }, () => []);
+    items.forEach((k) => c[bucketOf(k)].push(k));
+    return c;
+  }
+  function render(marks = {}) {
+    const c = chains();
+    $('ht-buckets').innerHTML = c.map((chain, i) =>
+      '<div class="ht-bucket"><div class="ht-head' + (marks.bucket === i ? ' hit' : '') + '">[' + i + ']</div><div class="ht-chain">' +
+      chain.map((k) => '<div class="ht-item' + (marks.key === k ? ' collide' : '') + '">' + k + '</div>').join('') +
+      '</div></div>'
+    ).join('');
+    $('ht-nbuckets').textContent = buckets;
+    $('ht-nitems').textContent = items.length;
+    $('ht-load').textContent = (items.length / buckets).toFixed(2);
+    $('ht-chain').textContent = Math.max(0, ...c.map((x) => x.length));
+  }
+  function insertKey(k) {
+    if (!k) return;
+    const b = bucketOf(k);
+    const collision = chains()[b].length > 0;
+    if (!items.includes(k)) items.push(k);
+    render({ bucket: b, key: k });
+    $('ht-narrate').innerHTML = 'hash("' + k + '") = ' + hashStr(k) + ' — <b>% ' + buckets + ' → bucket ' + b + '</b>' +
+      (collision ? '. Occupied! The key <b>chains</b> onto the existing entries — lookups in this bucket now walk a mini linked list.' : '. Empty slot, O(1) placement.');
+    const load = items.length / buckets;
+    if (load > 0.75) $('ht-narrate').innerHTML += ' <b>Load factor ' + load.toFixed(2) + ' &gt; 0.75 — time to resize.</b>';
+  }
+  $('ht-insert').addEventListener('click', () => insertKey($('ht-key').value.trim().toLowerCase()));
+  $('ht-lookup').addEventListener('click', () => {
+    const k = $('ht-key').value.trim().toLowerCase();
+    if (!k) return;
+    const b = bucketOf(k);
+    const chain = chains()[b];
+    const found = chain.includes(k);
+    render({ bucket: b, key: found ? k : undefined });
+    $('ht-narrate').innerHTML = 'hash("' + k + '") % ' + buckets + ' → bucket ' + b + '. ' +
+      (found ? 'Walked ' + (chain.indexOf(k) + 1) + ' of ' + chain.length + ' chained item(s) — <b>found it</b>. Straight to the bucket, no scanning the table.' :
+        'Walked the whole chain (' + chain.length + ' item(s)) — <b>not present</b>. Still O(1) average: we only searched one bucket.');
+  });
+  $('ht-random').addEventListener('click', () => {
+    const pool = WORDS.filter((w) => !items.includes(w));
+    for (let i = 0; i < 5 && pool.length; i++) {
+      const k = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+      items.push(k);
+    }
+    render({});
+    const load = items.length / buckets;
+    $('ht-narrate').innerHTML = 'Inserted 5 keys. Load factor is now <b>' + load.toFixed(2) + '</b>' + (load > 0.75 ? ' — over 0.75, chains are getting long. <b>Resize!</b>' : '.');
+  });
+  $('ht-resize').addEventListener('click', () => {
+    buckets *= 2;
+    render({});
+    $('ht-narrate').innerHTML = 'Doubled to <b>' + buckets + ' buckets</b> and re-hashed every key — notice items moved buckets, because <b>% ' + buckets + '</b> gives different answers than % ' + (buckets / 2) +
+      '. This full-rehash cost is exactly why consistent hashing exists for <i>distributed</i> tables (playground widget 01!).';
+  });
+  $('ht-clear').addEventListener('click', () => { items = []; buckets = 8; render({}); $('ht-narrate').innerHTML = 'Cleared.'; });
+  render();
+})();
+
+// ================= BST =================
+(() => {
+  let root = null;
+  const player = new Player();
+  const node = (v) => ({ v, l: null, r: null });
+  function layout() {
+    // x by in-order rank, y by depth
+    const flat = [];
+    (function walk(n, d) { if (!n) return; walk(n.l, d + 1); flat.push([n, d]); walk(n.r, d + 1); })(root, 0);
+    const W = 760;
+    flat.forEach(([n, d], i) => { n.x = ((i + 1) * W) / (flat.length + 1); n.y = 36 + d * 58; });
+    return flat.map(([n]) => n);
+  }
+  function render(marks = {}) {
+    const nodes = layout();
+    let svg = '';
+    const maxY = Math.max(120, ...nodes.map((n) => n.y + 40));
+    $('bst-svg').setAttribute('viewBox', '0 0 760 ' + maxY);
+    (function edges(n) {
+      if (!n) return;
+      if (n.l) svg += '<line class="tree-edge" x1="' + n.x + '" y1="' + n.y + '" x2="' + n.l.x + '" y2="' + n.l.y + '"/>';
+      if (n.r) svg += '<line class="tree-edge" x1="' + n.x + '" y1="' + n.y + '" x2="' + n.r.x + '" y2="' + n.r.y + '"/>';
+      edges(n.l); edges(n.r);
+    })(root);
+    nodes.forEach((n) => {
+      let cls = 'tree-node';
+      if (marks.visit && marks.visit.includes(n.v)) cls += ' visit';
+      if (marks.found === n.v) cls += ' found';
+      if (marks.new === n.v) cls += ' new';
+      if (marks.order && marks.order.has(n.v)) cls += ' order';
+      svg += '<circle class="' + cls + '" cx="' + n.x + '" cy="' + n.y + '" r="17"/>' +
+        '<text class="tree-label" x="' + n.x + '" y="' + (n.y + 4.5) + '">' + n.v + '</text>' +
+        (marks.order && marks.order.has(n.v) ? '<text class="tree-order" x="' + n.x + '" y="' + (n.y - 24) + '">#' + marks.order.get(n.v) + '</text>' : '');
+    });
+    $('bst-svg').innerHTML = svg || '<text x="380" y="60" text-anchor="middle" fill="#8A887F" font-size="14">empty tree — insert something</text>';
+  }
+  function val() { return +$('bst-value').value || 0; }
+  async function animatePath(target, mode) {
+    player.cancel();
+    const t = player.token;
+    const speed = () => +$('bst-speed').value;
+    const path = [];
+    let cur = root, parent = null, dir = null;
+    while (cur) {
+      path.push(cur.v);
+      render({ visit: path });
+      $('bst-narrate').innerHTML = target + (cur.v === target ? ' equals ' : (target < cur.v ? ' &lt; ' : ' &gt; ')) + cur.v +
+        (cur.v === target ? '' : ' — go ' + (target < cur.v ? '<b>left</b>' : '<b>right</b>'));
+      await sleep(speed());
+      if (player.token !== t) return;
+      if (cur.v === target) break;
+      parent = cur; dir = target < cur.v ? 'l' : 'r'; cur = cur[dir];
+    }
+    if (mode === 'insert') {
+      if (cur && cur.v === target) { $('bst-narrate').innerHTML = target + ' already exists — BSTs here hold distinct keys.'; render({ found: target }); return; }
+      const fresh = node(target);
+      if (!parent) root = fresh; else parent[dir] = fresh;
+      render({ new: target, visit: path });
+      $('bst-narrate').innerHTML = 'Inserted <b>' + target + '</b> after ' + path.length + ' comparison(s) — new keys always become leaves.';
+    } else if (mode === 'search') {
+      if (cur) { render({ found: target, visit: path }); $('bst-narrate').innerHTML = '<b>Found ' + target + '</b> in ' + path.length + ' comparisons. A sorted array would binary-search it; the tree walks the same decisions as pointers.'; }
+      else { render({ visit: path }); $('bst-narrate').innerHTML = target + ' is not in the tree — fell off after ' + path.length + ' comparisons.'; }
+    } else if (mode === 'delete') {
+      if (!cur) { render({ visit: path }); $('bst-narrate').innerHTML = target + ' is not in the tree.'; return; }
+      root = deleteNode(root, target);
+      render({});
+      $('bst-narrate').innerHTML = 'Deleted <b>' + target + '</b>. ' + deleteExplain;
+    }
+  }
+  let deleteExplain = '';
+  function deleteNode(n, v) {
+    if (!n) return null;
+    if (v < n.v) { n.l = deleteNode(n.l, v); return n; }
+    if (v > n.v) { n.r = deleteNode(n.r, v); return n; }
+    if (!n.l && !n.r) { deleteExplain = 'It was a leaf — simply unlinked.'; return null; }
+    if (!n.l || !n.r) { deleteExplain = 'One child — the child was promoted into its place.'; return n.l || n.r; }
+    let succ = n.r; while (succ.l) succ = succ.l;
+    deleteExplain = 'Two children — replaced by its <b>in-order successor ' + succ.v + '</b> (smallest node in the right subtree), which keeps the BST invariant intact.';
+    n.v = succ.v;
+    n.r = deleteNode(n.r, succ.v);
+    return n;
+  }
+  $('bst-insert').addEventListener('click', () => { if (!root) { root = node(val()); render({ new: val() }); $('bst-narrate').innerHTML = val() + ' becomes the root.'; } else animatePath(val(), 'insert'); });
+  $('bst-search').addEventListener('click', () => animatePath(val(), 'search'));
+  $('bst-delete').addEventListener('click', () => animatePath(val(), 'delete'));
+  const WALKS = {
+    inorder: {
+      seq() { const s = []; (function w(n) { if (!n) return; w(n.l); s.push(n.v); w(n.r); })(root); return s; },
+      step: 'In-order (DFS): <b>left, node, right</b>',
+      done: (s) => 'In-order traversal of a BST emits keys <b>in sorted order</b>: ' + s.join(', ') + ' — this is literally how databases scan an index range.',
+    },
+    preorder: {
+      seq() { const s = []; (function w(n) { if (!n) return; s.push(n.v); w(n.l); w(n.r); })(root); return s; },
+      step: 'Pre-order (DFS): <b>node, left, right</b>',
+      done: (s) => 'Pre-order: ' + s.join(', ') + ' — parents before children, so replaying this sequence <b>reconstructs the exact same tree</b>. Used for serialization and copying.',
+    },
+    postorder: {
+      seq() { const s = []; (function w(n) { if (!n) return; w(n.l); w(n.r); s.push(n.v); })(root); return s; },
+      step: 'Post-order (DFS): <b>left, right, node</b>',
+      done: (s) => 'Post-order: ' + s.join(', ') + ' — children before parents, so it is safe for <b>deletion and computing subtree aggregates</b> (a node runs only after its subtrees finish).',
+    },
+    levelorder: {
+      seq() {
+        const s = [], q = root ? [root] : [];
+        while (q.length) { const n = q.shift(); s.push(n.v); if (n.l) q.push(n.l); if (n.r) q.push(n.r); }
+        return s;
+      },
+      step: 'Level-order (BFS): visit each <b>depth level left-to-right</b>, driven by a queue',
+      done: (s) => 'Level-order (BFS): ' + s.join(', ') + ' — the same queue-driven traversal as graph BFS (Graphs tab!). Used for printing trees by level and finding the shallowest match.',
+    },
+  };
+  $('bst-inorder').addEventListener('click', async () => {
+    player.cancel();
+    const t = player.token;
+    const walk = WALKS[$('bst-order').value];
+    const seq = walk.seq();
+    if (!seq.length) { $('bst-narrate').innerHTML = 'The tree is empty — insert some values or generate a random tree first.'; return; }
+    const order = new Map();
+    for (let i = 0; i < seq.length; i++) {
+      order.set(seq[i], i + 1);
+      render({ order });
+      $('bst-narrate').innerHTML = walk.step + ' → visiting <b>' + seq[i] + '</b> (' + (i + 1) + ' of ' + seq.length + '). Output so far: ' + seq.slice(0, i + 1).join(', ');
+      await sleep(+$('bst-speed').value);
+      if (player.token !== t) return;
+    }
+    $('bst-narrate').innerHTML = walk.done(seq);
+  });
+  $('bst-random').addEventListener('click', () => {
+    player.cancel();
+    root = null;
+    const set = new Set();
+    while (set.size < 9) set.add(1 + Math.floor(Math.random() * 99));
+    [...set].forEach((v) => {
+      if (!root) { root = node(v); return; }
+      let cur = root;
+      for (;;) {
+        const d = v < cur.v ? 'l' : 'r';
+        if (!cur[d]) { cur[d] = node(v); break; }
+        cur = cur[d];
+      }
+    });
+    render({});
+    $('bst-narrate').innerHTML = 'Random 9-node tree. Random insertion order keeps it <b>roughly balanced</b> — height ~log n. Now try Clear, then insert 10, 20, 30, 40 in order…';
+  });
+  $('bst-clear').addEventListener('click', () => { player.cancel(); root = null; render({}); $('bst-narrate').innerHTML = 'Empty. Insert ascending values to build the degenerate worst case.'; });
+  render();
+})();
+
+// ================= HEAP =================
+(() => {
+  let heap = [];
+  const player = new Player();
+  function pos(i) {
+    const d = Math.floor(Math.log2(i + 1));
+    const k = i - (2 ** d - 1);
+    return [((k + 0.5) * 760) / 2 ** d, 34 + d * 62];
+  }
+  function render(marks = {}) {
+    let svg = '';
+    const maxY = heap.length ? pos(heap.length - 1)[1] + 40 : 110;
+    $('heap-svg').setAttribute('viewBox', '0 0 760 ' + Math.max(110, maxY));
+    heap.forEach((v, i) => {
+      if (i > 0) {
+        const p = pos((i - 1) >> 1), c = pos(i);
+        svg += '<line class="tree-edge" x1="' + p[0] + '" y1="' + p[1] + '" x2="' + c[0] + '" y2="' + c[1] + '"/>';
+      }
+    });
+    heap.forEach((v, i) => {
+      const [x, y] = pos(i);
+      let cls = 'tree-node';
+      if (marks.cmp && marks.cmp.includes(i)) cls += ' visit';
+      if (marks.swap && marks.swap.includes(i)) cls += ' new';
+      if (marks.min === i) cls += ' found';
+      svg += '<circle class="' + cls + '" cx="' + x + '" cy="' + y + '" r="17"/><text class="tree-label" x="' + x + '" y="' + (y + 4.5) + '">' + v + '</text>';
+    });
+    $('heap-svg').innerHTML = svg || '<text x="380" y="55" text-anchor="middle" fill="#8A887F" font-size="14">empty heap</text>';
+    $('heap-arr').innerHTML = heap.map((v, i) => {
+      let cls = 'cell';
+      if (marks.cmp && marks.cmp.includes(i)) cls += ' probe';
+      if (marks.swap && marks.swap.includes(i)) cls += ' new';
+      if (marks.min === i) cls += ' found';
+      return '<div class="' + cls + '" style="width:38px;height:38px"><span class="idx">' + i + '</span>' + v + '</div>';
+    }).join('');
+  }
+  async function insert(v) {
+    player.cancel();
+    const t = player.token;
+    const speed = () => +$('heap-speed').value;
+    heap.push(v);
+    let i = heap.length - 1;
+    render({ swap: [i] });
+    $('heap-narrate').innerHTML = 'Appended <b>' + v + '</b> at index ' + i + ' (the only spot that keeps the tree complete). Now bubble up…';
+    await sleep(speed()); if (player.token !== t) return;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      render({ cmp: [i, p] });
+      $('heap-narrate').innerHTML = 'Is child ' + heap[i] + ' smaller than parent ' + heap[p] + '?';
+      await sleep(speed()); if (player.token !== t) return;
+      if (heap[i] < heap[p]) {
+        [heap[i], heap[p]] = [heap[p], heap[i]];
+        render({ swap: [i, p] });
+        $('heap-narrate').innerHTML = 'Yes — swap. <b>' + heap[p] + '</b> bubbles up one level.';
+        await sleep(speed()); if (player.token !== t) return;
+        i = p;
+      } else { $('heap-narrate').innerHTML = 'No — heap property restored. Insert cost: <b>O(log n)</b> swaps at most.'; break; }
+    }
+    if (i === 0) $('heap-narrate').innerHTML = '<b>' + heap[0] + '</b> bubbled all the way to the root — it is the new minimum.';
+    render({ min: 0 });
+  }
+  async function extract() {
+    if (!heap.length) { $('heap-narrate').innerHTML = 'Heap is empty.'; return; }
+    player.cancel();
+    const t = player.token;
+    const speed = () => +$('heap-speed').value;
+    const min = heap[0];
+    render({ min: 0 });
+    $('heap-narrate').innerHTML = 'The min is always the root: <b>' + min + '</b>. Move the last element to the root and shrink…';
+    await sleep(speed()); if (player.token !== t) return;
+    const last = heap.pop();
+    if (heap.length) heap[0] = last;
+    let i = 0;
+    render({ swap: [0] });
+    await sleep(speed()); if (player.token !== t) return;
+    for (;;) {
+      const l = 2 * i + 1, r = 2 * i + 2;
+      if (l >= heap.length) break;
+      const c = r < heap.length && heap[r] < heap[l] ? r : l;
+      render({ cmp: [i, c] });
+      $('heap-narrate').innerHTML = 'Sift down: is ' + heap[i] + ' bigger than its smaller child ' + heap[c] + '?';
+      await sleep(speed()); if (player.token !== t) return;
+      if (heap[i] > heap[c]) {
+        [heap[i], heap[c]] = [heap[c], heap[i]];
+        render({ swap: [i, c] });
+        await sleep(speed()); if (player.token !== t) return;
+        i = c;
+      } else break;
+    }
+    render({ min: heap.length ? 0 : undefined });
+    $('heap-narrate').innerHTML = 'Extracted <b>' + min + '</b> in O(log n). ' + (heap.length ? 'New min at the root: <b>' + heap[0] + '</b>. Extracting repeatedly yields sorted output — that is <b>heapsort</b>.' : 'Heap is now empty.');
+  }
+  $('heap-insert').addEventListener('click', () => insert(+$('heap-value').value || 0));
+  $('heap-extract').addEventListener('click', extract);
+  $('heap-random').addEventListener('click', () => {
+    player.cancel();
+    heap = [];
+    const vals = Array.from({ length: 10 }, () => 1 + Math.floor(Math.random() * 99));
+    vals.forEach((v) => { heap.push(v); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[i] < heap[p]) { [heap[i], heap[p]] = [heap[p], heap[i]]; i = p; } else break; } });
+    render({ min: 0 });
+    $('heap-narrate').innerHTML = 'Built a 10-node min-heap. Note: it is <b>not fully sorted</b> — only parent ≤ children holds. That weaker promise is what makes O(log n) maintenance possible.';
+  });
+  $('heap-clear').addEventListener('click', () => { player.cancel(); heap = []; render({}); });
+  render();
+})();
+
+// ================= GRAPH =================
+(() => {
+  const NODES = { A: [80, 60], B: [240, 40], C: [420, 60], D: [600, 50], E: [150, 170], F: [330, 160], G: [520, 170], H: [680, 160], I: [240, 280], J: [450, 285] };
+  const EDGES = [['A','B'],['B','C'],['C','D'],['A','E'],['B','F'],['C','G'],['D','H'],['E','F'],['F','G'],['G','H'],['E','I'],['F','J'],['I','J'],['G','J']];
+  const ADJ = {};
+  Object.keys(NODES).forEach((k) => (ADJ[k] = []));
+  EDGES.forEach(([a, b]) => { ADJ[a].push(b); ADJ[b].push(a); });
+  Object.values(ADJ).forEach((l) => l.sort());
+  const player = new Player();
+  function render(marks = {}) {
+    let svg = '';
+    EDGES.forEach(([a, b]) => {
+      const tree = marks.treeEdges && marks.treeEdges.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
+      svg += '<line class="g-edge' + (tree ? ' tree' : '') + '" x1="' + NODES[a][0] + '" y1="' + NODES[a][1] + '" x2="' + NODES[b][0] + '" y2="' + NODES[b][1] + '"/>';
+    });
+    Object.entries(NODES).forEach(([k, [x, y]]) => {
+      let cls = 'g-node';
+      if (marks.frontier && marks.frontier.includes(k)) cls += ' frontier';
+      if (marks.visited && marks.visited.has(k)) cls += ' visited';
+      if (marks.current === k) cls += ' current';
+      svg += '<circle class="' + cls + '" cx="' + x + '" cy="' + y + '" r="19"/><text class="g-label" x="' + x + '" y="' + (y + 4.5) + '">' + k + '</text>' +
+        (marks.visited && marks.visited.has(k) ? '<text class="g-order" x="' + x + '" y="' + (y - 26) + '">#' + marks.visited.get(k) + '</text>' : '');
+    });
+    $('g-svg').innerHTML = svg;
+  }
+  function* traverse(mode) {
+    const container = ['A'];
+    const visited = new Map();
+    const inContainer = new Set(['A']);
+    const treeEdges = [];
+    const cameFrom = {};
+    while (container.length) {
+      const cur = mode === 'bfs' ? container.shift() : container.pop();
+      inContainer.delete(cur);
+      if (visited.has(cur)) continue;
+      visited.set(cur, visited.size + 1);
+      if (cameFrom[cur]) treeEdges.push([cameFrom[cur], cur]);
+      yield { current: cur, visited: new Map(visited), frontier: [...inContainer], treeEdges: [...treeEdges],
+        msg: 'Visit <b>' + cur + '</b> (#' + visited.size + '). ' + (mode === 'bfs' ? 'Dequeued from the front' : 'Popped from the top') + ' — pushing unvisited neighbors: ' + (ADJ[cur].filter((n) => !visited.has(n) && !inContainer.has(n)).join(', ') || 'none'),
+        struct: (mode === 'bfs' ? 'queue' : 'stack') };
+      for (const nb of ADJ[cur]) {
+        if (!visited.has(nb) && !inContainer.has(nb)) {
+          container.push(nb);
+          inContainer.add(nb);
+          if (!(nb in cameFrom)) cameFrom[nb] = cur;
+        }
+      }
+      yield { visited: new Map(visited), frontier: [...container.filter((n) => !visited.has(n))], treeEdges: [...treeEdges],
+        msg: null, structItems: [...container.filter((n) => !visited.has(n))], struct: (mode === 'bfs' ? 'queue' : 'stack') };
+    }
+    yield { visited: new Map(visited), frontier: [], treeEdges: [...treeEdges], done: true,
+      msg: '<b>Done — order: ' + [...visited.keys()].join(' → ') + '</b>. ' +
+        (mode === 'bfs' ? 'Notice the rings: all of A\'s neighbors before any of <i>their</i> neighbors. The violet edges form a shortest-path tree.' :
+          'Notice the dive: one branch fully explored before backtracking. Different order, same nodes — the container is the algorithm.') };
+  }
+  function run() {
+    player.cancel();
+    const mode = $('g-mode').value;
+    player.speed = 1150 - +$('g-speed').value;
+    player.run(traverse(mode), (s) => {
+      render(s);
+      if (s.msg) $('g-narrate').innerHTML = s.msg;
+      const items = s.structItems || s.frontier || [];
+      $('g-struct').innerHTML = (s.struct === 'queue' ? 'queue (front → back): ' : 'stack (bottom → top): ') + '<b>[' + items.join(', ') + ']</b>';
+    });
+  }
+  $('g-run').addEventListener('click', run);
+  $('g-reset').addEventListener('click', () => { player.cancel(); render({}); $('g-struct').textContent = ''; $('g-narrate').innerHTML = 'Reset. Try the other mode and compare visit orders.'; });
+  $('g-speed').addEventListener('input', () => { player.speed = 1150 - +$('g-speed').value; });
+  render({});
+})();
+</script>
+</body>
+</html>
